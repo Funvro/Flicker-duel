@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0c10">
+<title>Flicker Duel</title>
+<style>
+:root{--bg:#0a0c10;--panel:#12161d;--line:#232a36;--fg:#eef1f7;--mut:#8f98ab;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.screen{min-height:100%;max-width:560px;margin:0 auto;padding-block:max(20px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-bottom));padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+h1{font-size:2.4rem;line-height:1.05;margin:8px 0 6px;letter-spacing:-.02em}
+h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:28px 0 10px;font-weight:600}
+p{margin:0 0 10px}
+.mut{color:var(--mut)}
+ol{margin:0;padding-left:1.2em}
+ol li{margin-bottom:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+label.f{display:block;margin-bottom:16px}
+label.f>span{display:block;font-size:.85rem;color:var(--mut);margin-bottom:6px}
+input[type=text]{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+input[type=range]{width:100%;accent-color:#fff}
+.row{display:flex;align-items:center;gap:12px}
+.row output{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.swatches{display:flex;gap:12px;flex-wrap:wrap}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw span{display:block;width:48px;height:48px;border-radius:50%;background:var(--c);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--line)}
+.sw input:checked+span{box-shadow:0 0 0 3px #fff}
+.sw input:focus-visible+span{outline:2px solid #fff;outline-offset:4px}
+.btn{display:block;width:100%;font:inherit;font-weight:650;border:0;border-radius:12px;padding:15px 18px;background:#fff;color:#0a0c10;cursor:pointer;margin-top:12px}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.err{margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid #6b2a2a;background:#1d1010;color:#ffb4b4}
+.tips{font-size:.92rem}
+.tips li{margin-bottom:6px}
+#stage{position:relative;width:100%;background:#000;border-radius:12px;overflow:hidden;margin:12px 0;aspect-ratio:4/3}
+#cam,#ov{position:absolute;inset:0;width:100%;height:100%}
+#cam{object-fit:fill}
+#readout{list-style:none;margin:0 0 8px;padding:0;font-variant-numeric:tabular-nums}
+#readout li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#readout b{font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:baseline}
+/* play */
+#play{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+#flash{flex:1;background:#000}
+#panel{background:#000;border-top:2px solid #1b1b1b;padding:12px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#pname{font-weight:800;letter-spacing:.12em;font-size:1.05rem;margin-bottom:10px;color:#fff}
+#pbar{display:flex;gap:6px;height:22px}
+#pbar i{flex:1;border-radius:4px;background:#1a1a1a}
+#pbar i.on{background:var(--c)}
+#pmenu{margin-top:12px}
+#pstats{color:#aaa;font-size:.9rem;margin-bottom:8px}
+#pmenu .mrow{display:flex;gap:8px}
+#pmenu .btn{margin:0;padding:12px 8px;font-size:.95rem}
+#count{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+#count .n{font-size:7rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<main id="home" class="screen">
+  <h1>Flicker Duel</h1>
+  <p class="mut">Laser tag with phones. No app to install and no AR framework. Phones find each other through the front camera and the screen.</p>
+
+  <h2>How a round works</h2>
+  <ol class="tips">
+    <li>Hold your phone at chest height with the <b>screen facing outward</b>. The screen is your badge, and the front camera is your eyes.</li>
+    <li>Face your friend. A <b>ticking sound</b> means their badge is in view. Tap the screen to fire.</li>
+    <li>A hit buzzes the target, who flashes back to confirm. Health shows as bars at the bottom of every badge.</li>
+    <li>Hold a finger on the screen for 2 seconds to open the menu.</li>
+  </ol>
+
+  <h2>Your badge</h2>
+  <div class="card">
+    <label class="f"><span>Name</span><input type="text" id="name" maxlength="12" placeholder="Player" autocomplete="off"></label>
+    <div class="f"><span class="mut" style="display:block;font-size:.85rem;margin-bottom:8px">Colour (everyone picks a different one)</span><div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div></div>
+    <label class="f"><span>Hits to knock someone out</span><div class="row"><input type="range" id="max" min="2" max="8" step="1"><output id="maxo"></output></div></label>
+    <label class="f" style="margin-bottom:0"><span>Camera sensitivity (raise it if nothing registers, lower it if false hits appear)</span><div class="row"><input type="range" id="sens" min="20" max="85" step="5"><output id="senso"></output></div></label>
+  </div>
+
+  <div id="err" class="err" hidden></div>
+  <button class="btn" id="start">Start duel</button>
+  <button class="btn ghost" id="test">Test the camera first</button>
+
+  <h2>Tips</h2>
+  <ul class="tips mut" style="padding-left:1.2em;margin:0">
+    <li>Turn screen brightness to maximum and switch off auto-lock.</li>
+    <li>Play in a room with normal lighting. Stay 1 to 8 metres apart.</li>
+    <li>Do not cover your screen with your hand. That is cheating.</li>
+    <li>An iPhone needs Safari and an Android phone needs Chrome.</li>
+  </ul>
+</main>
+
+<main id="cal" class="screen" hidden>
+  <h1 style="font-size:1.6rem">Camera test</h1>
+  <p class="mut">Start a duel on another phone and point this camera at its screen. Boxes show what the game sees.</p>
+  <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="ov" width="160" height="120"></canvas></div>
+  <ul id="readout">
+    <li><span><i class="dot" style="background:#6dff8a"></i>Badge in view</span><b id="r-idle">none</b></li>
+    <li><span><i class="dot" style="background:#ff4d4d"></i>Incoming fire</span><b id="r-fire">none</b></li>
+    <li><span><i class="dot" style="background:#4dd2ff"></i>Hit confirmation</span><b id="r-ack">none</b></li>
+    <li><span>Camera speed</span><b id="r-fps">-</b></li>
+  </ul>
+  <p class="mut" id="fpsnote" style="font-size:.9rem"></p>
+  <button class="btn ghost" id="calBack">Back</button>
+</main>
+
+<div id="play" hidden>
+  <div id="flash"></div>
+  <div id="panel">
+    <div id="pname"></div>
+    <div id="pbar"></div>
+    <div id="pmenu" hidden>
+      <div id="pstats"></div>
+      <div class="mrow">
+        <button class="btn ghost" id="mResume">Resume</button>
+        <button class="btn ghost" id="mHeal">Refill health</button>
+        <button class="btn ghost" id="mExit">Exit</button>
+      </div>
+    </div>
+  </div>
+  <div id="count" hidden>
+    <div class="mut">Get ready</div>
+    <div class="n" id="cn">5</div>
+    <div>Turn the screen outward and face your opponent.</div>
+  </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s);
+
+/* ---------- player colours ---------- */
+const SLOTS=[
+  {n:'Red',    c:'#ff2a2a', d:'#3d0a0a', h:0},
+  {n:'Amber',  c:'#ffb000', d:'#3d2a00', h:45},
+  {n:'Green',  c:'#1fe05a', d:'#06300f', h:120},
+  {n:'Blue',   c:'#2f6bff', d:'#0a1d4d', h:225},
+  {n:'Magenta',c:'#e63cff', d:'#3d0f47', h:300}
+];
+
+/* ---------- detector (camera frame -> who is flashing what) ---------- */
+//<detector>
+const W=160,H=120,GX=16,GY=12,CS=10,N=GX*GY,WIN=2600;
+const hist=Array.from({length:N},()=>[]);
+function cellClass(h,thr){
+  if(h.length<6)return null;
+  let mn=255,mx=0,mi=0;
+  for(let i=0;i<h.length;i++){const l=h[i].l;if(l<mn)mn=l;if(l>mx){mx=l;mi=i}}
+  const amp=mx-mn;
+  if(amp<thr)return null;
+  const mid=(mx+mn)/2,hy=amp*0.2;
+  let hi=h[0].l>mid;
+  const flips=[];
+  for(let i=1;i<h.length;i++){
+    const l=h[i].l;
+    if(hi&&l<mid-hy){hi=false;flips.push(h[i].t)}
+    else if(!hi&&l>mid+hy){hi=true;flips.push(h[i].t)}
+  }
+  if(flips.length<4)return null;
+  const iv=[];
+  for(let i=1;i<flips.length;i++)iv.push(flips[i]-flips[i-1]);
+  const last=iv.slice(-3).sort((a,b)=>a-b);
+  const med=last[last.length>>1];
+  let cls=null;
+  if(med>=45&&med<=185)cls='fire';
+  else if(med>=210&&med<=420)cls='ack';
+  else if(med>=440&&med<=760)cls='idle';
+  return cls?{cls,amp,rgb:[h[mi].r,h[mi].g,h[mi].b]}:null;
+}
+function detect(thr){
+  const agg={};
+  for(const k of ['fire','ack','idle'])agg[k]={n:0,sx:0,sy:0,best:0,rgb:null,cells:[]};
+  for(let i=0;i<N;i++){
+    const r=cellClass(hist[i],thr);
+    if(!r)continue;
+    const a=agg[r.cls],gx=i%GX,gy=(i/GX)|0;
+    a.n++;a.sx+=(gx+.5)/GX;a.sy+=(gy+.5)/GY;a.cells.push([gx,gy]);
+    if(r.amp>a.best){a.best=r.amp;a.rgb=r.rgb}
+  }
+  const res={};
+  for(const k in agg){const a=agg[k];res[k]=a.n?{n:a.n,cx:a.sx/a.n,cy:a.sy/a.n,rgb:a.rgb,cells:a.cells}:null}
+  return res;
+}
+function slotFromRgb(rgb){
+  if(!rgb)return -1;
+  const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  if(mx<0.2||d/mx<0.3)return -1;
+  let h;
+  if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;
+  h=(h*60+360)%360;
+  let best=-1,bd=31;
+  SLOTS.forEach((s,i)=>{const dd=Math.min(Math.abs(h-s.h),360-Math.abs(h-s.h));if(dd<bd){bd=dd;best=i}});
+  return best;
+}
+//</detector>
+
+/* ---------- preferences ---------- */
+const KEY='flickerDuel.v1';
+const prefs={slot:0,name:'',max:4,sens:55};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch(e){}};
+
+const sw=$('#swatches');
+SLOTS.forEach((s,i)=>{
+  const l=document.createElement('label');l.className='sw';
+  const inp=document.createElement('input');inp.type='radio';inp.name='slot';inp.value=i;inp.setAttribute('aria-label',s.n);
+  const sp=document.createElement('span');sp.style.setProperty('--c',s.c);
+  l.append(inp,sp);sw.append(l);
+  inp.addEventListener('change',()=>{prefs.slot=i;savePrefs()});
+});
+sw.querySelectorAll('input')[prefs.slot].checked=true;
+$('#name').value=prefs.name;
+$('#name').addEventListener('input',e=>{prefs.name=e.target.value.trim();savePrefs()});
+const bindRange=(id,key,out)=>{
+  const el=$('#'+id),o=$('#'+out);
+  el.value=prefs[key];o.textContent=prefs[key];
+  el.addEventListener('input',()=>{prefs[key]=+el.value;o.textContent=el.value;savePrefs()});
+};
+bindRange('max','max','maxo');
+bindRange('sens','sens','senso');
+
+/* ---------- audio, speech, haptics ---------- */
+let ac=null;
+function audio(){
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}
+  if(ac&&ac.state==='suspended')ac.resume();
+  return ac;
+}
+function tone(f1,f2,dur,type='square',vol=.15){
+  const a=audio();if(!a)return;
+  const t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.setValueAtTime(f1,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f2,30),t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.03);
+}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+const sfx={
+  fire:()=>{tone(900,160,.22);buzz(60)},
+  lock:f=>tone(f,f,.05,'sine',.12),
+  hit:()=>{tone(170,55,.5,'sawtooth',.25);buzz([250])},
+  confirm:()=>{tone(660,660,.1,'sine',.2);setTimeout(()=>tone(990,990,.2,'sine',.2),110)},
+  out:()=>{tone(320,40,1.2,'sawtooth',.25);buzz([500,120,500])},
+  tick:()=>tone(520,520,.08,'sine',.18)
+};
+
+/* ---------- game state ---------- */
+const G={slot:0,name:'',max:4,hp:4,out:false,
+  fireStart:0,fireUntil:0,ackStart:0,ackUntil:0,ackColor:'#fff',
+  lastFire:0,invuln:0,pending:false,landed:0,hitsTaken:0,thr:45};
+let mode='home',stream=null,loopId=0,lastTick=0,fireSeen=0,ackSeen=0,lastCol='';
+const video=$('#cam'),ov=$('#ov'),ovx=ov.getContext('2d');
+const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+const cx=cv.getContext('2d',{willReadFrequently:true});
+
+const centred=o=>o&&o.cx>.18&&o.cx<.82;
+
+/* ---------- camera ---------- */
+const showErr=m=>{const e=$('#err');e.textContent=m;e.hidden=false};
+async function startCam(){
+  if(stream)return true;
+  $('#err').hidden=true;
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showErr('The camera needs a secure page. Open this game from an https link, not from a local file.');return false;
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
+  }catch(e){
+    showErr('The camera is blocked. Allow camera access for this site in your browser settings, then try again.');return false;
+  }
+  video.srcObject=stream;
+  try{await video.play()}catch(e){}
+  hist.forEach(h=>{h.length=0});
+  startLoop();
+  return true;
+}
+function stopCam(){
+  loopId++;
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;video.srcObject=null;
+}
+let frames=0,fpsT=0,fps=0;
+function startLoop(){
+  const id=++loopId;
+  const step=()=>{
+    if(id!==loopId||!stream)return;
+    if(video.videoWidth>0){
+      const now=performance.now();
+      cx.drawImage(video,0,0,W,H);
+      sample(now);
+      frames++;
+      if(now-fpsT>=1000){fps=Math.round(frames*1000/(now-fpsT));frames=0;fpsT=now}
+      onFrame(now);
+    }
+    schedule();
+  };
+  const schedule=()=>{
+    if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(step);
+    else requestAnimationFrame(step);
+  };
+  schedule();
+}
+function sample(now){
+  const img=cx.getImageData(0,0,W,H).data;
+  for(let gy=0;gy<GY;gy++)for(let gx=0;gx<GX;gx++){
+    let r=0,g=0,b=0,n=0;
+    for(let y=gy*CS;y<gy*CS+CS;y+=2)for(let x=gx*CS;x<gx*CS+CS;x+=2){
+      const i=(y*W+x)*4;r+=img[i];g+=img[i+1];b+=img[i+2];n++;
+    }
+    r/=n;g/=n;b/=n;
+    const h=hist[gy*GX+gx];
+    h.push({t:now,l:.299*r+.587*g+.114*b,r,g,b});
+    while(h.length&&now-h[0].t>WIN)h.shift();
+  }
+}
+
+/* ---------- per-frame logic ---------- */
+function onFrame(now){
+  const d=detect(G.thr);
+  if(mode==='cal')showCal(d);
+  else if(mode==='play')react(d,now);
+}
+const COL={fire:'#ff4d4d',ack:'#4dd2ff',idle:'#6dff8a'};
+function showCal(d){
+  ovx.clearRect(0,0,W,H);ovx.lineWidth=1.5;
+  for(const k of ['idle','ack','fire']){
+    if(!d[k])continue;
+    ovx.strokeStyle=COL[k];
+    d[k].cells.forEach(([x,y])=>ovx.strokeRect(x*CS+.75,y*CS+.75,CS-1.5,CS-1.5));
+  }
+  const txt=o=>o?(o.n+' cells'+(centred(o)?', centred':', off to the side')):'none';
+  $('#r-idle').textContent=txt(d.idle);
+  $('#r-fire').textContent=txt(d.fire);
+  $('#r-ack').textContent=txt(d.ack);
+  $('#r-fps').textContent=fps+' fps';
+  $('#fpsnote').textContent=fps&&fps<20?'The camera is running slowly. Turn on more room light so it can keep up.':'';
+}
+function react(d,now){
+  if(G.out&&now>G.ackUntil)return;
+  /* lock-on tick: an opponent's badge is in front of you */
+  if(!G.out&&d.idle&&centred(d.idle)&&now-lastTick>Math.max(160,620-d.idle.n*45)){
+    lastTick=now;sfx.lock(480+Math.min(d.idle.n,12)*55);
+  }
+  /* incoming fire */
+  if(d.fire&&d.fire.n>=2&&centred(d.fire)){
+    if(!fireSeen)fireSeen=now;
+    if(now-fireSeen>=200&&now>G.invuln&&!G.out)takeHit(d.fire.rgb,now);
+  }else fireSeen=0;
+  /* confirmation that my shot landed */
+  if(G.pending&&d.ack&&d.ack.n>=2&&centred(d.ack)){
+    if(!ackSeen)ackSeen=now;
+    if(now-ackSeen>=200){
+      const s=slotFromRgb(d.ack.rgb);
+      if(s===-1||s===G.slot)confirmShot();
+    }
+  }else ackSeen=0;
+  if(G.pending&&now-G.lastFire>6000)G.pending=false;
+}
+function takeHit(rgb,now){
+  G.hp--;G.hitsTaken++;G.invuln=now+2600;fireSeen=0;
+  const a=slotFromRgb(rgb);
+  G.ackColor=a>=0?SLOTS[a].c:'#ffffff';
+  G.ackStart=now;G.ackUntil=now+2200;
+  sfx.hit();
+  if(G.hp<=0){G.hp=0;G.out=true;setTimeout(()=>{sfx.out();say('You are out')},700)}
+  else setTimeout(()=>say(G.hp+' left'),500);
+  renderPanel();
+}
+function confirmShot(){
+  G.pending=false;ackSeen=0;G.landed++;
+  sfx.confirm();say('Hit confirmed');renderPanel();
+}
+function fire(){
+  const now=performance.now();
+  if(G.out||now<G.ackUntil||now-G.lastFire<1800)return;
+  G.lastFire=now;G.fireStart=now;G.fireUntil=now+1000;G.pending=true;
+  sfx.fire();
+}
+
+/* ---------- badge ---------- */
+function beaconColor(now){
+  const s=SLOTS[G.slot];
+  if(now<G.ackUntil)return((now-G.ackStart)/300|0)%2===0?G.ackColor:'#000';
+  if(G.out)return'#262626';
+  if(now<G.fireUntil)return((now-G.fireStart)/100|0)%2===0?s.c:'#000';
+  return(now/500|0)%2===0?s.c:s.d;
+}
+const flash=$('#flash');
+function draw(now){
+  if(mode!=='play')return;
+  const c=beaconColor(now);
+  if(c!==lastCol){flash.style.background=c;lastCol=c}
+  requestAnimationFrame(draw);
+}
+function renderPanel(){
+  $('#pname').textContent=(G.name||'PLAYER').toUpperCase()+(G.out?'  ·  OUT':'');
+  const bar=$('#pbar');bar.replaceChildren();
+  for(let i=0;i<G.max;i++){
+    const s=document.createElement('i');
+    if(i<G.hp)s.className='on';
+    s.style.setProperty('--c',SLOTS[G.slot].c);
+    bar.append(s);
+  }
+  $('#pstats').textContent='Landed '+G.landed+' · Taken '+G.hitsTaken;
+}
+
+/* long press opens the menu, a short tap fires */
+let pressT=0,pressTimer=0,menuOpened=false;
+flash.addEventListener('pointerdown',()=>{
+  pressT=performance.now();menuOpened=false;clearTimeout(pressTimer);
+  pressTimer=setTimeout(()=>{menuOpened=true;$('#pmenu').hidden=false;renderPanel()},1600);
+});
+flash.addEventListener('pointerup',()=>{
+  clearTimeout(pressTimer);
+  if(!menuOpened&&performance.now()-pressT<500)fire();
+});
+flash.addEventListener('pointercancel',()=>clearTimeout(pressTimer));
+$('#mResume').addEventListener('click',()=>{$('#pmenu').hidden=true});
+$('#mHeal').addEventListener('click',()=>{G.hp=G.max;G.out=false;G.ackUntil=0;renderPanel();$('#pmenu').hidden=true});
+$('#mExit').addEventListener('click',()=>goHome());
+
+/* ---------- screens ---------- */
+let wl=null;
+async function lockScreen(){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode!=='home')lockScreen()});
+function goHome(){
+  mode='home';stopCam();
+  try{wl&&wl.release()}catch(e){}
+  try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
+  $('#play').hidden=true;$('#cal').hidden=true;$('#home').hidden=false;
+  window.scrollTo(0,0);
+}
+function loadGame(){
+  Object.assign(G,{slot:prefs.slot,name:prefs.name,max:prefs.max,hp:prefs.max,out:false,
+    fireStart:0,fireUntil:0,ackStart:0,ackUntil:0,lastFire:0,invuln:0,pending:false,
+    landed:0,hitsTaken:0,thr:100-prefs.sens});
+  fireSeen=0;ackSeen=0;lastTick=0;lastCol='';
+}
+$('#test').addEventListener('click',async()=>{
+  audio();loadGame();
+  if(!await startCam())return;
+  mode='cal';$('#home').hidden=true;$('#cal').hidden=false;lockScreen();
+});
+$('#calBack').addEventListener('click',goHome);
+$('#start').addEventListener('click',async()=>{
+  audio();loadGame();
+  if(!await startCam())return;
+  mode='cal';lockScreen();
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}catch(e){}
+  $('#home').hidden=true;$('#cal').hidden=false;
+  $('#play').hidden=false;$('#pmenu').hidden=true;renderPanel();
+  flash.style.background='#000';
+  const cd=$('#count');cd.hidden=false;
+  let n=5;$('#cn').textContent=n;tone(440,440,.12,'sine',.2);
+  const iv=setInterval(()=>{
+    if(mode==='home'){clearInterval(iv);return}
+    n--;
+    if(n>0){$('#cn').textContent=n;tone(440,440,.12,'sine',.2)}
+    else{
+      clearInterval(iv);cd.hidden=true;tone(880,880,.4,'sine',.25);
+      mode='play';requestAnimationFrame(draw);
+    }
+  },1000);
+});
+})();
+</script>
+</body>
+</html>
